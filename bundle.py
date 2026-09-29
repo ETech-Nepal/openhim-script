@@ -6,6 +6,8 @@ the transaction. Each entry is a conditional create (`ifNoneExist`), so an
 already-present Patient/Encounter is reused (not duplicated, not an error).
 """
 
+import uuid
+
 from fhir_constants import NpFhir
 from mappers import PatientMapper, EncounterMapper
 from utils import to_str
@@ -28,7 +30,7 @@ def build_patient_bundle(patient_row: dict, enc_rows: list[dict]) -> tuple[dict,
     stats counts the resources of each type placed in the bundle, for reporting.
     """
     pid = str(patient_row["patient_id"])
-    patient_full_url = f"urn:uuid:patient-{pid}"
+    patient_full_url = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'cdrs-patient/{pid}')}"
 
     patient = PatientMapper.map(patient_row)
     p_system, p_value, _ = PatientMapper.identity(patient_row)
@@ -39,13 +41,13 @@ def build_patient_bundle(patient_row: dict, enc_rows: list[dict]) -> tuple[dict,
 
     for enc_row in enc_rows:
         enc_no = str(enc_row["encounter_number"])
-        enc_full_url = f"urn:uuid:enc-{enc_no}"
+        enc_full_url = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'cdrs-encounter/{enc_no}')}"
 
         encounter = EncounterMapper.map(enc_row)
         # Point the encounter at the in-bundle Patient placeholder instead of the
         # conditional Patient?identifier= search the mapper emits by default.
         encounter["subject"]["reference"] = patient_full_url
-        enc_cond = f"identifier={NpFhir.ENCOUNTER_NUMBER_SYSTEM}|{enc_no}"
+        enc_cond = f"identifier={NpFhir.encounter_system(enc_row)}|{enc_no}"
         entries.append(_entry(encounter, "Encounter", enc_cond, enc_full_url))
         stats["Encounter"] += 1
 

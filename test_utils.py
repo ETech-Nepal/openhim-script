@@ -37,9 +37,9 @@ assert to_fhir_gender("Male") == "male"
 assert to_fhir_gender(None) == "unknown"
 
 # --- organization reference: conditional, by NHFR identifier --------------------
-row = {"organization_identifier_system": "http://mohp.gov.np/fhir/NamingSystem/nhfr",
+row = {"organization_identifier_system": "http://nhfr.digitalhealth.gov.np",
        "organization_identifier_value": "3130400221", "organization_id": "3"}
-assert org_ref(row) == {"reference": "Organization?identifier=http://mohp.gov.np/fhir/NamingSystem/nhfr|3130400221"}
+assert org_ref(row) == {"reference": "Organization?identifier=http%3A%2F%2Fnhfr.digitalhealth.gov.np%7C3130400221"}
 # Without the configured identifier it falls back to the numeric id.
 assert org_ref({"organization_id": "3"}) == {"reference": "Organization/3"}
 assert org_ref({}) is None

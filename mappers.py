@@ -46,8 +46,10 @@ class PatientMapper:
         # as absent, exactly like the placeholder phone number.
         imis_id = to_str(row.get("imis_id"))
         if imis_id and imis_id != "0":
+            # Shape fixed by NP Core's nepal-health-insurance-id profile.
             identifiers.append({
-                "use": "secondary",
+                "use": "official",
+                "type": {"coding": [{"system": NpFhir.NP_IDENTIFIER_TYPE_SYSTEM, "code": "health-insurance-id"}]},
                 "system": NpFhir.BIMA_INSURANCE_SYSTEM,
                 "value": imis_id,
             })
@@ -79,12 +81,8 @@ class PatientMapper:
         if ref:
             patient["managingOrganization"] = ref
 
-        # casteEthnicity extension — hardcoded placeholder, same as fhir-middleware
-        patient["extension"] = [{
-            "url": NpFhir.CASTE_ETHNICITY_EXT,
-            "valueCoding": {"system": NpFhir.CASTE_ETHNICITY_SYSTEM, "code": "10", "display": "Brahman/Kshetri"},
-        }]
-
+        # No casteEthnicity extension: CDRS has no caste column, and the profile
+        # makes it optional. A hardcoded placeholder would mislabel every patient.
         return patient
 
 
@@ -95,7 +93,7 @@ class EncounterMapper:
         ref = org_ref(row)
         p_system, p_value, _ = PatientMapper.identity(row)
 
-        identifiers = [cls._identifier(NpFhir.ENCOUNTER_NUMBER_SYSTEM, eid, "official", ref)]
+        identifiers = [cls._identifier(NpFhir.encounter_system(row), eid, "official", ref)]
         if to_str(row.get("request_id")):
             identifiers.append(cls._identifier(NpFhir.REQUEST_ID_SYSTEM, to_str(row["request_id"]), "secondary", ref))
         if to_str(row.get("registration_number")):

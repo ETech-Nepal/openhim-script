@@ -1,6 +1,7 @@
 """Small value-normalisation helpers shared by the mappers."""
 
 from datetime import date, datetime
+from urllib.parse import quote
 
 
 def to_str(val) -> str | None:
@@ -89,10 +90,14 @@ def org_ref(row: dict):
 
     Only resolved inside a transaction Bundle — a bare single-resource POST would
     store it unresolved.
+
+    The query is URL-encoded: HAPI's request validator crashes (HAPI-0331,
+    StringIndexOutOfBounds) on a raw NP Core NHFR system, which has no path
+    (http://nhfr.digitalhealth.gov.np). The encoded form resolves the same way.
     """
     system = to_str(row.get("organization_identifier_system"))
     value = to_str(row.get("organization_identifier_value"))
     if system and value:
-        return {"reference": f"Organization?identifier={system}|{value}"}
+        return {"reference": "Organization?identifier=" + quote(f"{system}|{value}", safe="")}
     org = to_str(row.get("organization_id"))
     return {"reference": f"Organization/{org}"} if org else None

@@ -41,7 +41,13 @@ def _clean(value):
 
 
 def _clean_row(row: sqlite3.Row) -> dict:
-    return {key: _clean(row[key]) for key in row.keys()}
+    record = {key: _clean(row[key]) for key in row.keys()}
+    # The intake contract is `YYYY-MM-DD HH:MM:SS.mmm`; a few exported rows drop
+    # the milliseconds, so pad them here rather than loosen the mediator.
+    visit = record.get("visit_date_ad_time")
+    if isinstance(visit, str) and len(visit) == 19:
+        record["visit_date_ad_time"] = visit + ".000"
+    return record
 
 
 class SourceDatabase:

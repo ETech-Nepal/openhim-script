@@ -6,24 +6,28 @@ dump_script_hie are dropped here.
 
 
 class NpFhir:
-    PATIENT_PROFILE = "http://mohp.gov.np/fhir/StructureDefinition/np-core-patient"
-    ENCOUNTER_PROFILE = "http://mohp.gov.np/fhir/StructureDefinition/np-core-encounter"
+    # NP Core 1.0.0 (canonical http://fhir.digitalhealth.gov.np/core).
+    PATIENT_PROFILE = "http://fhir.digitalhealth.gov.np/core/StructureDefinition/np-core-patient"
+    ENCOUNTER_PROFILE = "http://fhir.digitalhealth.gov.np/core/StructureDefinition/np-core-encounter"
 
-    HEALTH_ID_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/nepal-health-id"
+    # Platform-local systems: NP Core does not define these, so they stay under mohp.gov.np.
     HOSPITAL_MRN_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/hospital-mrn"
     # Health-insurance (BIMA) membership number. NOT the Nepal Health ID (the HIE
     # mints that from the MPI golden record). The mediator lifts this VALUE into
     # JeMPI's `national_id` field for deterministic dedup (`eq(national_id)`).
-    BIMA_INSURANCE_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/bima-insurance-number"
+    # NP Core NepalHealthInsurance NamingSystem (HIB).
+    BIMA_INSURANCE_SYSTEM = "http://hib.gov.np"
     IDENTIFIER_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v2-0203"
-    NP_IDENTIFIER_TYPE_SYSTEM = "http://mohp.gov.np/fhir/CodeSystem/np-core-identifier-type"
-
-    CASTE_ETHNICITY_EXT = "http://mohp.gov.np/fhir/StructureDefinition/caste-ethnicity"
-    CASTE_ETHNICITY_SYSTEM = "http://mohp.gov.np/fhir/CodeSystem/nepal-caste-ethnicity"
+    NP_IDENTIFIER_TYPE_SYSTEM = "http://fhir.digitalhealth.gov.np/core/CodeSystem/np-core-identifier-type"
 
     ACT_ENCOUNTER_CODE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-ActCode"
 
-    ENCOUNTER_NUMBER_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/encounter-number"
+    # NP Core np-enc-1: the encounter number is namespaced under the facility's NHFR code.
+    ENCOUNTER_SYSTEM_BASE = "http://nhfr.digitalhealth.gov.np/"
+
+    @classmethod
+    def encounter_system(cls, row: dict) -> str:
+        return cls.ENCOUNTER_SYSTEM_BASE + str(row["organization_identifier_value"])
     REQUEST_ID_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/request-id"
     REGISTRATION_NUMBER_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/registration-number"
 

@@ -37,7 +37,7 @@ class HieAuthClient:
         with open(config.private_key_file, "r") as f:
             self._client_private_key = serialization.load_pem_private_key(f.read().encode(), password=None)
         self._dpop_private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        self._use_dpop = os.getenv("USE_DPOP", "0") == "1"
+        self._use_dpop = os.getenv("USE_DPOP", "1") == "1"
         self._token: str | None = None
         self._expires_at: float = 0
 
@@ -84,8 +84,9 @@ class HieAuthClient:
                           headers={"alg": "RS256", "typ": "JWT"})
 
     def build_dpop(self, htm: str, htu: str, access_token: str | None = None) -> str:
-        now = int(time.time()) - CLOCK_SKEW_LEEWAY
-        payload = {"htu": htu, "htm": htm, "iat": now, "jti": str(uuid.uuid4())}
+        # Not backdated: Keycloak rejects a proof whose iat is more than a few
+        # seconds old ("DPoP proof is not active").
+        payload = {"htu": htu, "htm": htm, "iat": int(time.time()), "jti": str(uuid.uuid4())}
         if access_token is not None:
             ath = hashlib.sha256(access_token.encode()).digest()
             payload["ath"] = base64.urlsafe_b64encode(ath).decode("utf-8").rstrip("=")
@@ -104,11 +105,9 @@ class HieAuthClient:
             "client_assertion": self._client_assertion(),
         }
 
-        # DPoP is optional per the HIE docs (only private_key_jwt is required).
-        # Default OFF so a proxy "DPoP HTTP URL mismatch" can't block the flow;
-        # set USE_DPOP=1 once the correct htu is sorted out. When on, the `htu`
-        # must match the URL Keycloak believes it received — if TLS is terminated
-        # at a proxy that may be http://, hence the DPOP_HTU_TOKEN override.
+        # The HIE issues DPoP-bound tokens only (USE_DPOP=0 is for old test
+        # realms). The `htu` must match the URL Keycloak believes it received; if
+        # TLS is terminated at a proxy that may be http://, hence DPOP_HTU_TOKEN.
         headers = {}
         if self._use_dpop:
             htu = os.getenv("DPOP_HTU_TOKEN", self._config.token_url)
