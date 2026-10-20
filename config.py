@@ -1,9 +1,10 @@
 """Runtime configuration, loaded from environment variables.
 
 Hospital-side variant of dump_script_hie: one hospital's own cdrs_sync.db
-SQLite file -> OpenHIM `/ingest` (FHIR Intake mediator) -> NP FHIR Orchestrator
--> JeMPI -> HAPI. Two send modes (see main.py --FHIR): raw CDRS rows (default,
-the mediator maps them) or client-mapped FHIR transaction Bundles.
+SQLite file -> OpenHIM -> transform mediator -> identity mediator (JeMPI, Health
+ID) and HAPI. Two send modes (see main.py --FHIR): raw CDRS rows to
+`/transform/cdrs` (default, the transform mediator maps them) or client-mapped
+FHIR transaction Bundles to `/fhir`.
 No MySQL path, no Observation/DiagnosticReport, no pharmacy.
 """
 
@@ -27,9 +28,10 @@ class Config:
     keycloak_url: str
     realm: str
     client_id: str
-    # OpenHIM `/ingest` endpoint (FHIR Intake mediator). Both send modes POST here:
-    # raw rows as application/json, client-mapped Bundles as application/fhir+json.
-    ingest_url: str
+    # OpenHIM's public base URL (its PUBLIC_BASE_URL; DPoP proofs name it). Raw rows
+    # go to <base>/transform/cdrs, client-mapped Bundles to <base>/fhir.
+    openhim_url: str
+    batch_size: int     # raw rows per request (the platform accepts up to 100)
     verify_tls: bool
     private_key_file: str
 
@@ -58,6 +60,14 @@ class Config:
     def token_url(self) -> str:
         return f"{self.keycloak_url}/realms/{self.realm}/protocol/openid-connect/token"
 
+    @property
+    def cdrs_url(self) -> str:
+        return f"{self.openhim_url}/transform/cdrs"
+
+    @property
+    def fhir_url(self) -> str:
+        return f"{self.openhim_url}/fhir"
+
     @staticmethod
     def _resolve_path(value: str) -> str:
         return value if os.path.isabs(value) else os.path.join(PROJECT_DIR, value)
@@ -68,7 +78,11 @@ class Config:
             keycloak_url=os.getenv("KEYCLOAK_URL", "http://localhost:8083"),
             realm=os.getenv("KEYCLOAK_REALM", "openhie"),
             client_id=os.getenv("KEYCLOAK_CLIENT_ID", "hospital-1"),
-            ingest_url=os.getenv("INGEST_URL", "http://localhost:5001/ingest"),
+            # INGEST_URL (…/ingest) is the setting of earlier versions; its base still works.
+            openhim_url=(os.getenv("OPENHIM_URL")
+                         or os.getenv("INGEST_URL", "https://localhost:5000").removesuffix("/ingest")
+                         ).rstrip("/"),
+            batch_size=min(max(int(os.getenv("BATCH_SIZE", "50")), 1), 100),
             verify_tls=os.getenv("VERIFY_TLS", "1") != "0",
             private_key_file=cls._resolve_path(os.getenv("PRIVATE_KEY_FILE", "private_key.pem")),
             dry_run=os.getenv("DRY_RUN", "0") == "1",

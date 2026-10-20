@@ -31,7 +31,7 @@ class NpFhir:
     REQUEST_ID_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/request-id"
     REGISTRATION_NUMBER_SYSTEM = "http://mohp.gov.np/fhir/NamingSystem/registration-number"
 
-    REGISTRATION_TYPE_SYSTEM = "http://mohp.gov.np/fhir/CodeSystem/registration-type"
-    PATIENT_TYPE_SYSTEM = "http://mohp.gov.np/fhir/CodeSystem/patient-type"
+    ENCOUNTER_TYPE_SYSTEM = "http://fhir.digitalhealth.gov.np/core/CodeSystem/encounter-type"
+    # CDRS patient_type -> NP Core encounter-type
+    ENCOUNTER_TYPE_BY_PATIENT_TYPE = {"new": ("new-visit", "New visit"), "old": ("follow-up", "Follow-up visit")}
 
-    FOLLOWUP_DATE_EXT = "http://mohp.gov.np/fhir/StructureDefinition/encounter-followup-date"

@@ -1,4 +1,4 @@
-"""HTTP client for sending data to the OpenHIM FHIR Intake mediator (`/ingest`)."""
+"""HTTP client for sending data through OpenHIM (`/transform/cdrs`, `/fhir`)."""
 
 import json
 
@@ -29,26 +29,28 @@ class FhirClient:
             headers["DPoP"] = self._auth.build_dpop("POST", url, access_token=token)
         return headers
 
-    def post_raw(self, row: dict) -> requests.Response:
-        """POST one raw CDRS encounter row to `/ingest` as `application/json`.
+    def post_rows(self, rows: list[dict]) -> requests.Response:
+        """POST raw CDRS encounter rows (up to 100) to `/transform/cdrs` as
+        `application/json`.
 
-        The FHIR Intake mediator validates the row, derives the facility from the
-        authenticated client (X-OpenHIM-ClientID), builds a Patient + Encounter
-        transaction Bundle, and forwards it through the NP FHIR Orchestrator."""
-        url = self._config.ingest_url
+        The transform mediator validates and maps each row on its own (Patient through
+        the identity mediator, Encounter to HAPI; facility from the token) and answers
+        200 with one result per row: {"results": [{"index", "status", "response" |
+        "error"}]}."""
+        url = self._config.cdrs_url
         return requests.post(url, headers=self._headers("application/json", url),
-                             data=json.dumps(row, default=str),
+                             data=json.dumps(rows, default=str),
                              verify=self._config.verify_tls)
 
     def post_bundle(self, bundle: dict) -> requests.Response:
-        """POST a client-mapped FHIR transaction Bundle to `/ingest` as
+        """POST a client-mapped FHIR transaction Bundle to `/fhir` as
         `application/fhir+json`.
 
-        The mediator passes supported FHIR through unmutated to the orchestrator,
-        which processes every entry atomically — resolving the internal urn:uuid
-        references and honouring each entry's per-entry `ifNoneExist`, so an
-        already-present Patient/Encounter is reused rather than rejected."""
-        url = self._config.ingest_url
+        The transform mediator registers the Patient through the identity mediator,
+        points the urn:uuid references at it, and posts the Encounters to HAPI as one
+        transaction honouring each entry's `ifNoneExist`, so an already-present
+        Encounter is reused rather than duplicated."""
+        url = self._config.fhir_url
         return requests.post(url, headers=self._headers("application/fhir+json", url),
                              data=json.dumps(bundle),
                              verify=self._config.verify_tls)

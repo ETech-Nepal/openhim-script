@@ -17,11 +17,11 @@ class Auth:
         return "test-token"
 
 
-config = SimpleNamespace(ingest_url="https://example.test/ingest", verify_tls=False)
+config = SimpleNamespace(cdrs_url="https://example.test/transform/cdrs", verify_tls=False)
 client = FhirClient(config, Auth())
 
 with patch("fhir_client.requests.post") as post:
-    client.post_raw({"encounter_number": "TLS-TEST"})
+    client.post_rows([{"encounter_number": "TLS-TEST"}])
 
 assert post.call_args.kwargs["verify"] is False
 print("TLS self-check: configured verification flag is used")

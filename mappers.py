@@ -120,13 +120,20 @@ class EncounterMapper:
         if period_start:
             encounter["period"] = {"start": period_start}
 
+        # Coded only with NP Core's encounter-type (new or follow-up visit). The CDRS
+        # registration and patient types have no published CodeSystem, so they travel
+        # as text: an unknown CodeSystem makes the platform's validator query an
+        # external terminology server for every code.
         types = []
+        pt = (to_str(row.get("patient_type")) or "").lower()
+        if pt in NpFhir.ENCOUNTER_TYPE_BY_PATIENT_TYPE:
+            code, display = NpFhir.ENCOUNTER_TYPE_BY_PATIENT_TYPE[pt]
+            types.append({"coding": [{"system": NpFhir.ENCOUNTER_TYPE_SYSTEM, "code": code, "display": display}],
+                          "text": to_str(row["patient_type"])})
+        elif pt:
+            types.append({"text": to_str(row["patient_type"])})
         if to_str(row.get("registration_type")):
-            rt = to_str(row["registration_type"])
-            types.append({"coding": [{"system": NpFhir.REGISTRATION_TYPE_SYSTEM, "code": rt}], "text": rt})
-        if to_str(row.get("patient_type")):
-            pt = to_str(row["patient_type"])
-            types.append({"coding": [{"system": NpFhir.PATIENT_TYPE_SYSTEM, "code": pt}], "text": pt})
+            types.append({"text": to_str(row["registration_type"])})
         if types:
             encounter["type"] = types
 
@@ -135,8 +142,8 @@ class EncounterMapper:
         if ref:
             encounter["serviceProvider"] = ref
 
-        if to_str(row.get("follow_up_date")):
-            encounter["extension"] = [{"url": NpFhir.FOLLOWUP_DATE_EXT, "valueString": to_str(row["follow_up_date"])}]
+        # follow_up_date is not sent: NP Core 1.0.0 defines no extension for it, and the
+        # platform refuses unknown extensions. Raw mode (cdrs-v1) does not carry it either.
 
         return encounter
 
